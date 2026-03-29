@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHIP & CO — 発送ラベル作成ツール</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --border: #2a2a3a;
+    --accent: #00e5a0;
+    --accent2: #ff6b35;
+    --text: #e8e8f0;
+    --muted: #666680;
+    --card: #1a1a25;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+    color: var(--accent);
+  }
+
+  .logo span { color: var(--text); }
+
+  .badge {
+    font-size: 11px;
+    background: var(--accent);
+    color: #000;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 20px;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+  }
+
+  /* STEP INDICATORS */
+  .steps {
+    display: flex;
+    gap: 0;
+    margin-bottom: 40px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .step {
+    flex: 1;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .step:last-child { border-right: none; }
+  .step.active { background: var(--card); }
+  .step.done { opacity: 0.6; }
+
+  .step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .step.active .step-num { background: var(--accent); color: #000; }
+  .step.done .step-num { background: var(--accent); color: #000; }
+
+  .step-label {
+    font-size: 13px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+  }
+
+  /* UPLOAD AREA */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: var(--surface);
+    position: relative;
+  }
+
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(0,229,160,0.04);
+  }
+
+  .upload-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    display: block;
+  }
+
+  .upload-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .upload-sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+
+  #fileInput { display: none; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .btn-primary:hover { background: #00cc8e; transform: translateY(-1px); }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-danger {
+    background: transparent;
+    color: #ff4444;
+    border: 1px solid #ff4444;
+  }
+
+  .btn-danger:hover { background: rgba(255,68,68,0.1); }
+
+  /* SAMPLE BUTTON */
+  .sample-btn {
+    margin-top: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    transition: all 0.2s;
+  }
+
+  .sample-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* TABLE */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .table-header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .order-count {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .order-count span {
+    color: var(--accent);
+    font-size: 20px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  th {
+    background: var(--card);
+    padding: 12px 16px;
+    text-align: left;
+    color: var(--muted);
+    font-weight: 500;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(42,42,58,0.5);
+    vertical-align: top;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .order-id {
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  /* SETTINGS */
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  .field-group {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+
+  .field-group h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 16px;
+  }
+
+  .field {
+    margin-bottom: 14px;
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    transition: border-color 0.2s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  select option { background: var(--bg); }
+
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* SERVICE SELECTOR */
+  .service-options {
+    display: flex;
+    gap: 12px;
+  }
+
+  .service-opt {
+    flex: 1;
+    padding: 16px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .service-opt:hover { border-color: var(--muted); }
+  .service-opt.selected { border-color: var(--accent); background: rgba(0,229,160,0.06); }
+
+  .service-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+
+  .service-desc {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* LABELS PREVIEW */
+  .labels-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 20px;
+  }
+
+  .label-card {
+    background: white;
+    color: #000;
+    border-radius: 8px;
+    padding: 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    position: relative;
+    break-inside: avoid;
+  }
+
+  .label-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #000;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+
+  .label-service-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  .label-service-ems { color: #d00; }
+  .label-service-epacket { color: #005bac; }
+
+  .label-logo {
+    font-size: 10px;
+    color: #666;
+    text-align: right;
+  }
+
+  .label-section {
+    margin-bottom: 10px;
+  }
+
+  .label-section-title {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #666;
+    margin-bottom: 4px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 2px;
+  }
+
+  .label-name {
+    font-weight: bold;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+
+  .label-addr {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .label-from {
+    background: #f5f5f5;
+    padding: 8px;
+    border-radius: 4px;
+    margin-top: 10px;
+  }
+
+  .label-barcode {
+    text-align: center;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #ddd;
+    font-size: 16px;
+    letter-spacing: 4px;
+    font-weight: bold;
+  }
+
+  .label-weight-box {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .label-weight-item {
+    flex: 1;
+    border: 1px solid #ccc;
+    padding: 6px;
+    border-radius: 4px;
+    text-align: center;
+  }
+
+  .label-weight-label { font-size: 9px; color: #666; }
+  .label-weight-val { font-size: 13px; font-weight: bold; margin-top: 2px; }
+
+  .btn-green {
+    background: #00e5a0;
+    color: #000;
+  }
+  .btn-green:hover { background: #00cc8e; transform: translateY(-1px); }
+
+  /* ACTIONS */
+  .action-bar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 20px 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 24px;
+  }
+
+  /* PANEL */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* NOTIFY */
+  .notify {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--accent);
+    color: #000;
+    padding: 14px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s;
+    z-index: 999;
+  }
+
+  .notify.show { opacity: 1; transform: translateY(0); }
+
+  @media print {
+    body { background: white; }
+    header, .steps, .action-bar, .section-title, #step1, #step2, #step3 { display: none !important; }
+    #step4 { display: block !important; }
+    .labels-grid { grid-template-columns: repeat(2, 1fr); }
+    .label-card { border: 1px solid #ccc; page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">SHIP <span>&</span> CO</div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span style="font-size:12px;color:var(--muted)">Amazon.sg → 日本郵便</span>
+    <span class="badge">CSV版 β</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- STEPS -->
+  <div class="steps">
+    <div class="step active" id="nav1" onclick="goStep(1)">
+      <div class="step-num">1</div>
+      <div class="step-label">CSVアップロード</div>
+    </div>
+    <div class="step" id="nav2" onclick="goStep(2)">
+      <div class="step-num">2</div>
+      <div class="step-label">注文確認</div>
+    </div>
+    <div class="step" id="nav3" onclick="goStep(3)">
+      <div class="step-num">3</div>
+      <div class="step-label">発送設定</div>
+    </div>
+    <div class="step" id="nav4" onclick="goStep(4)">
+      <div class="step-num">4</div>
+      <div class="step-label">送付状印刷</div>
+    </div>
+  </div>
+
+  <!-- STEP 1: UPLOAD -->
+  <div class="panel active" id="step1">
+    <div class="section-title">Step 1 — CSVファイルを読み込む</div>
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+      <span class="upload-icon">📦</span>
+      <div class="upload-title">Amazon注文CSVをドロップ</div>
+      <div class="upload-sub">Amazon Seller Central からダウンロードしたCSVファイル</div>
+      <button class="btn btn-primary" onclick="event.stopPropagation();document.getElementById('fileInput').click()">
+        ファイルを選択
+      </button>
+      <br>
+      <button class="sample-btn" onclick="event.stopPropagation();loadSample()">
+        📋 サンプルデータで試す
+      </button>
+    </div>
+    <input type="file" id="fileInput" accept=".csv,.txt,.tsv" onchange="handleFile(event)">
+  </div>
+
+  <!-- STEP 2: ORDERS -->
+  <div class="panel" id="step2">
+    <div class="section-title">Step 2 — 注文を確認する</div>
+    <div class="table-wrap">
+      <div class="table-header">
+        <div class="order-count">注文件数 <span id="orderCount">0</span> 件</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-outline" onclick="goStep(1)">← 戻る</button>
+          <button class="btn btn-green" onclick="exportJapanPostCSV()">📥 郵便局CSV出力</button>
+          <button class="btn btn-primary" onclick="goStep(3)">送付状作成へ →</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="ordersTable">
+          <thead>
+            <tr>
+              <th>注文ID</th>
+              <th>購入者名</th>
+              <th>住所</th>
+              <th>都市</th>
+              <th>国</th>
+              <th>郵便番号</th>
+              <th>商品</th>
+              <th>数量</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: SETTINGS -->
+  <div class="panel" id="step3">
+    <div class="section-title">Step 3 — 発送設定</div>
+
+    <div style="margin-bottom:24px">
+      <div class="section-title" style="margin-bottom:12px">発送サービス選択</div>
+      <div class="service-options">
+        <div class="service-opt selected" id="svc-ems" onclick="selectService('ems')">
+          <div class="service-name" style="color:#d00">EMS</div>
+          <div class="service-desc">国際スピード郵便<br>最速・追跡あり</div>
+        </div>
+        <div class="service-opt" id="svc-epacket" onclick="selectService('epacket')">
+          <div class="service-name" style="color:#005bac">国際eパケット</div>
+          <div class="service-desc">小型軽量向け<br>追跡あり・割安</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <div class="field-group">
+        <h3>📤 発送元情報</h3>
+        <div class="field">
+          <label>会社名 / 氏名</label>
+          <input type="text" id="senderName" value="GENDAI-Ota">
+        </div>
+        <div class="field">
+          <label>郵便番号</label>
+          <input type="text" id="senderZip" value="533-0031">
+        </div>
+        <div class="field">
+          <label>住所</label>
+          <textarea id="senderAddr">4-16-8 Nishiawaji, Higashiyodogawa-ku, Osaka-shi, Osaka</textarea>
+        </div>
+        <div class="field">
+          <label>電話番号</label>
+          <input type="text" id="senderTel" value="+81-90-9619-6372">
+        </div>
+      </div>
+
+      <div class="field-group">
+        <h3>📦 荷物情報</h3>
+        <div class="field">
+          <label>重量 (kg) ※全注文共通</label>
+          <input type="number" id="weight" placeholder="例：0.5" value="0.5" step="0.1" min="0.1">
+        </div>
+        <div class="field">
+          <label>品名（英語）</label>
+          <input type="text" id="contents" placeholder="例：Clothing" value="Clothing">
+        </div>
+        <div class="field">
+          <label>申告価格（SGD）</label>
+          <input type="number" id="declaredValue" placeholder="例：30" value="30">
+        </div>
+        <div class="field">
+          <label>内容品の種類</label>
+          <select id="contentType">
+            <option value="商品">商品 (Merchandise)</option>
+            <option value="贈り物">贈り物 (Gift)</option>
+            <option value="書類">書類 (Documents)</option>
+            <option value="サンプル">サンプル (Sample)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:12px">
+      <button class="btn btn-outline" onclick="goStep(2)">← 戻る</button>
+      <button class="btn btn-primary" onclick="generateLabels()">送付状を生成 →</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: LABELS -->
+  <div class="panel" id="step4">
+    <div class="action-bar">
+      <button class="btn btn-outline" onclick="goStep(3)">← 戻る</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ 印刷する</button>
+      <span style="color:var(--muted);font-size:12px;margin-left:8px">印刷時は自動的に送付状のみ表示されます</span>
+    </div>
+    <div class="section-title">送付状プレビュー</div>
+    <div class="labels-grid" id="labelsGrid"></div>
+  </div>
+
+</div>
+
+<div class="notify" id="notify"></div>
+
+<script>
+let orders = [];
+let selectedService = 'ems';
+
+function goStep(n) {
+  [1,2,3,4].forEach(i => {
+    document.getElementById('step'+i).classList.remove('active');
+    document.getElementById('nav'+i).classList.remove('active','done');
+  });
+  document.getElementById('step'+n).classList.add('active');
+  document.getElementById('nav'+n).classList.add('active');
+  for(let i=1;i<n;i++) document.getElementById('nav'+i).classList.add('done');
+}
+
+function showNotify(msg) {
+  const el = document.getElementById('notify');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+function selectService(svc) {
+  selectedService = svc;
+  document.querySelectorAll('.service-opt').forEach(el => el.classList.remove('selected'));
+  document.getElementById('svc-'+svc).classList.add('selected');
+}
+
+// Drag & drop
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) parseCSV(file);
+});
+
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (file) parseCSV(file);
+}
+
+function parseCSV(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const text = e.target.result;
+    processCSVText(text);
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function processCSVText(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length < 2) { showNotify('❌ データがありません'); return; }
+
+  const isTSV = lines[0].includes('	');
+  const delimiter = isTSV ? '	' : ',';
+  const headers = lines[0].split(delimiter).map(h => h.replace(/"/g,'').trim().toLowerCase());
+
+  // カラムマッピング（Amazon.sgの典型的なCSV列名）
+  const map = {
+    orderId: findCol(headers, ['order-id','order id','注文id','orderid']),
+    buyerName: findCol(headers, ['buyer-name','ship-name','recipient-name','購入者名','name']),
+    addr1: findCol(headers, ['ship-address-1','address-1','住所1','address1']),
+    addr2: findCol(headers, ['ship-address-2','address-2','住所2','address2']),
+    addr3: findCol(headers, ['ship-address-3','address-3','住所3','address3']),
+    city: findCol(headers, ['ship-city','city','都市','ship city']),
+    state: findCol(headers, ['ship-state','state','州']),
+    country: findCol(headers, ['ship-country','country','国','ship country']),
+    zip: findCol(headers, ['ship-postal-code','postal-code','郵便番号','zip','postcode']),
+    product: findCol(headers, ['product-name','item-name','商品名','title']),
+    qty: findCol(headers, ['quantity-purchased','quantity','数量','qty']),
+    price: findCol(headers, ['item-price','price','価格']),
+    phone: findCol(headers, ['ship-phone-number','buyer-phone-number','phone','電話']),
+  };
+
+  orders = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = isTSV ? lines[i].split('	') : parseCSVLine(lines[i]);
+    if (cols.length < 3) continue;
+    orders.push({
+      orderId: get(cols, map.orderId) || `ORDER-${i}`,
+      buyerName: get(cols, map.buyerName) || '不明',
+      addr1: get(cols, map.addr1) || '',
+      addr2: get(cols, map.addr2) || '',
+      addr3: get(cols, map.addr3) || '',
+      city: get(cols, map.city) || '',
+      state: get(cols, map.state) || '',
+      country: get(cols, map.country) || 'SG',
+      zip: get(cols, map.zip) || '',
+      product: get(cols, map.product) || '商品',
+      qty: get(cols, map.qty) || '1',
+      price: get(cols, map.price) || '0',
+      phone: get(cols, map.phone) || '',
+    });
+  }
+
+  renderOrders();
+  showNotify(`✅ ${orders.length}件の注文を読み込みました`);
+  goStep(2);
+}
+
+function findCol(headers, candidates) {
+  for (const c of candidates) {
+    const idx = headers.findIndex(h => h.includes(c));
+    if (idx >= 0) return idx;
+  }
+  return -1;
+}
+
+function get(cols, idx) {
+  if (idx < 0 || idx >= cols.length) return '';
+  return cols[idx].replace(/^"|"$/g,'').trim();
+}
+
+function parseCSVLine(line) {
+  const result = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') { inQuotes = !inQuotes; }
+    else if (line[i] === ',' && !inQuotes) { result.push(cur); cur = ''; }
+    else { cur += line[i]; }
+  }
+  result.push(cur);
+  return result;
+}
+
+function renderOrders() {
+  document.getElementById('orderCount').textContent = orders.length;
+  const tbody = document.getElementById('ordersBody');
+  tbody.innerHTML = orders.map(o => `
+    <tr>
+      <td class="order-id">${o.orderId}</td>
+      <td>${o.buyerName}</td>
+      <td>${[o.addr1, o.addr2].filter(Boolean).join(', ')}</td>
+      <td>${o.city}</td>
+      <td>${o.country}</td>
+      <td>${o.zip}</td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${o.product}</td>
+      <td>${o.qty}</td>
+    </tr>
+  `).join('');
+}
+
+function generateLabels() {
+  const senderName = document.getElementById('senderName').value;
+  const senderZip = document.getElementById('senderZip').value;
+  const senderAddr = document.getElementById('senderAddr').value;
+  const senderTel = document.getElementById('senderTel').value;
+  const weight = document.getElementById('weight').value;
+  const contents = document.getElementById('contents').value;
+  const declaredValue = document.getElementById('declaredValue').value;
+  const contentType = document.getElementById('contentType').value;
+
+  const isEMS = selectedService === 'ems';
+  const serviceLabel = isEMS ? 'EMS' : '国際eパケット';
+  const serviceClass = isEMS ? 'label-service-ems' : 'label-service-epacket';
+
+  const grid = document.getElementById('labelsGrid');
+  grid.innerHTML = orders.map((o, idx) => `
+    <div class="label-card">
+      <div class="label-header">
+        <div>
+          <div class="label-service-name ${serviceClass}">${serviceLabel}</div>
+          <div style="font-size:10px;color:#666;margin-top:2px">JAPAN POST / 日本郵便</div>
+        </div>
+        <div class="label-logo">
+          <div style="font-size:14px">📮</div>
+          <div>No. ${String(idx+1).padStart(3,'0')}</div>
+        </div>
+      </div>
+
+      <div class="label-section">
+        <div class="label-section-title">To / 受取人</div>
+        <div class="label-name">${o.buyerName}</div>
+        <div class="label-addr">
+          ${[o.addr1, o.addr2, o.addr3].filter(Boolean).join(', ')}<br>
+          ${[o.city, o.state].filter(Boolean).join(', ')}<br>
+          ${o.zip ? o.zip + ' ' : ''}${o.country}
+        </div>
+      </div>
+
+      <div class="label-from">
+        <div class="label-section-title">From / 差出人</div>
+        <div style="font-weight:bold;margin-bottom:2px">${senderName}</div>
+        <div>〒${senderZip}</div>
+        <div>${senderAddr}</div>
+        <div>TEL: ${senderTel}</div>
+        <div>JAPAN</div>
+      </div>
+
+      <div class="label-weight-box">
+        <div class="label-weight-item">
+          <div class="label-weight-label">重量</div>
+          <div class="label-weight-val">${weight}kg</div>
+        </div>
+        <div class="label-weight-item">
+          <div class="label-weight-label">内容品</div>
+          <div class="label-weight-val" style="font-size:11px">${contents}</div>
+        </div>
+        <div class="label-weight-item">
+          <div class="label-weight-label">申告価格</div>
+          <div class="label-weight-val">SGD${declaredValue}</div>
+        </div>
+        <div class="label-weight-item">
+          <div class="label-weight-label">種別</div>
+          <div class="label-weight-val" style="font-size:10px">${contentType}</div>
+        </div>
+      </div>
+
+      <div class="label-barcode">
+        ${o.orderId.replace(/[^A-Z0-9]/gi,'').substring(0,12).toUpperCase()}
+      </div>
+      <div style="text-align:center;font-size:9px;color:#999;margin-top:4px">注文ID: ${o.orderId}</div>
+    </div>
+  `).join('');
+
+  goStep(4);
+  showNotify(`✅ ${orders.length}件の送付状を生成しました`);
+}
+
+function exportJapanPostCSV() {
+  if (orders.length === 0) { showNotify('❌ 注文データがありません'); return; }
+
+  const userId = ''; // 郵便局マイページのユーザーID（空白でもインポート可）
+
+  const headers = [
+    'User ID','Name','CompanyName','Department',
+    'Postal code','Address 1','Address 2','Address 3',
+    'STATES, etc.','COUNTRY','Tel','Fax','E-mail address'
+  ];
+
+  const rows = orders.map(o => [
+    userId,
+    o.buyerName,
+    '',
+    '',
+    o.zip,
+    o.addr1,
+    o.addr2,
+    o.addr3 || o.city,
+    o.state || '',
+    o.country,
+    o.phone || '',
+    '',
+    ''
+  ]);
+
+  const csv = [headers, ...rows].map(row =>
+    row.map(val => `"${String(val).replace(/"/g,'""')}"`).join(',')
+  ).join('\r\n');
+
+  const bom = '\uFEFF'; // UTF-8 BOM（Excelで文字化けしないように）
+  const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `ADDR_TO_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showNotify(`✅ 郵便局用CSV（${orders.length}件）をダウンロードしました`);
+}
+
+function loadSample() {
+  const csv = `order-id,buyer-name,ship-address-1,ship-address-2,ship-city,ship-state,ship-country,ship-postal-code,product-name,quantity-purchased,item-price
+702-1234567-8901234,Tan Wei Ming,"123 Orchard Road","#05-12 ION Orchard",Singapore,,SG,238888,Japanese Anime T-Shirt Size M,1,28.90
+702-2345678-9012345,Lim Mei Ling,"45 Bukit Timah Road",,Singapore,,SG,229836,Kawaii Stationery Set,2,15.50
+702-3456789-0123456,Ahmad Bin Hassan,"78 Tampines Ave 5","Blk 78 #12-34",Singapore,,SG,520078,Japanese Matcha Kit,1,42.00
+702-4567890-1234567,Sarah Tan,"230 Victoria Street",,Singapore,,SG,188024,Traditional Furoshiki Cloth,3,19.80
+702-5678901-2345678,David Lee,"10 Bayfront Avenue","Marina Bay Sands",Singapore,,SG,018956,Origami Paper Set Premium,1,12.50`;
+
+  processCSVText(csv);
+}
+</script>
+</body>
+</html>
